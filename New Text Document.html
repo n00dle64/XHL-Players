@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XHL Players</title>
+
+  <!-- Reddit Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Reddit+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tabulator -->
+  <link rel="stylesheet" href="https://unpkg.com/tabulator-tables@5.6.1/dist/css/tabulator.min.css">
+
+  <style>
+    body { background:#333333; color:#FFF4DA; font-family:"Reddit Mono", monospace; margin:16px; }
+    h1 { margin:0 0 6px 0; font-weight:600; letter-spacing:0.04em; }
+    .hint { font-size:13px; opacity:0.85; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+    input[type="text"], button {
+      background:#4F4F4F; color:#FFF4DA; border:1px solid #666; padding:8px 10px; border-radius:4px; font-family:inherit;
+    }
+    button { cursor:pointer; }
+    button:hover { background:#5A5A5A; }
+    .status { font-size:13px; opacity:0.85; }
+
+    .tabulator { background:transparent; border:1px solid #666; font-family:inherit; }
+    .tabulator .tabulator-header { background:#FFF4DA; color:#333333; border-bottom:2px solid #666; }
+    .tabulator .tabulator-header .tabulator-col {
+      background:#FFF4DA; color:#333333; border-right:1px solid #666; font-weight:600; letter-spacing:0.03em;
+    }
+    .tabulator .tabulator-row { color:#FFF4DA; border-bottom:1px solid #555; }
+    .tabulator .tabulator-row:nth-child(even) { background:#444444; }
+    .tabulator .tabulator-row:nth-child(odd) { background:#4F4F4F; }
+    .tabulator .tabulator-row:hover { background:#5A5A5A !important; }
+    .tabulator .tabulator-cell { border-right:1px solid #555; }
+  </style>
+</head>
+
+<body>
+  <h1>XHL PLAYERS</h1>
+  <div class="hint">
+     A Full List Of Every Player In The Xtreme Hockey League
+  </div>
+
+  <div class="bar">
+    <button id="resetBtn">Reset</button>
+
+    <label style="display:flex; gap:8px; align-items:center;">
+      <span>Filter:</span>
+      <input id="searchBox" type="text" placeholder='exact match (ex: Ty, TOK, C, 96)' />
+    </label>
+
+    <span id="status" class="status"></span>
+  </div>
+
+  <div id="table"></div>
+
+  <script src="./data.js"></script>
+  <script src="https://unpkg.com/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+
+  <script>
+    let table;
+
+    function setStatus(msg) {
+      document.getElementById("status").textContent = msg;
+    }
+
+    function buildColumns(data) {
+      const keys = data.length ? Object.keys(data[0]) : [];
+      return keys.map(k => {
+        const isNum = data.every(r => r[k] === "" || r[k] == null || !isNaN(Number(r[k])));
+        return { title: k, field: k, sorter: isNum ? "number" : "string", headerSort: true };
+      });
+    }
+
+    function loadTable() {
+      const data = window.TABLE_DATA;
+      if (!Array.isArray(data)) { setStatus("Error: TABLE_DATA missing"); return; }
+
+      table = new Tabulator("#table", {
+        data,
+        columns: buildColumns(data),
+        layout: "fitDataStretch",
+        height: "78vh",
+        movableColumns: true
+      });
+
+      setStatus(`Loaded ${data.length.toLocaleString()} players`);
+    }
+
+    // EXACT MATCH across ANY cell (case-insensitive)
+    document.getElementById("searchBox").addEventListener("input", e => {
+      const raw = e.target.value.trim();
+      if (!raw) {
+        table.clearFilter(true);
+        setStatus(`Loaded ${table.getDataCount("active").toLocaleString()} players`);
+        return;
+      }
+
+      const q = raw.toLowerCase();
+
+      table.setFilter((rowData) => {
+        return Object.values(rowData).some(v => {
+          const s = String(v ?? "").trim().toLowerCase();
+          return s === q; // whole-cell exact match
+        });
+      });
+
+      setStatus(`Showing ${table.getDataCount("active").toLocaleString()} players (filter: ${raw})`);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("searchBox").value = "";
+      table.clearFilter(true);
+      table.clearSort();
+      setStatus(`Loaded ${table.getDataCount("active").toLocaleString()} players (reset)`);
+    });
+
+    loadTable();
+  </script>
+</body>
+</html>
